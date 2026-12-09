@@ -13,9 +13,9 @@ Two harnesses, one validated relay, no shared writable brain.
 This pack provides:
 
 - **Envelope protocol** — JSON with version, id, from, agent, task, kind, subject, depth, ttl, created_at.
-- **Two adapters** — OpenClaw (writer, poller, dispatcher stub, reply stub) and POSIX shell (file-inbox fixture).
+- **Two adapters** — OpenClaw (writer, poller) and POSIX shell (file-inbox fixture).
 - **Token authentication** — writer requires a shared token. Wrong or missing token → `REFUSED`, exit 2.
-- **Validation** — envelopes are validated by the poller; the token authenticates the writer, not the human.enticates the writer, not the human.
+- **Validation** — envelopes are validated by the poller; the token authenticates the writer, not the human.
 
 ## Installation
 
@@ -45,8 +45,7 @@ bash adapters/shell/file-inbox.sh
 # Step 2: Poller reads inbox, validates, queues
 python3 adapters/openclaw/inbox_poller.py
 
-# Step 3: Dispatcher drains queue (stub in v0.1; logs and deletes)
-node adapters/openclaw/dispatcher.js
+# Note: dispatch/reply are documented in docs/, not implemented in v0.1
 
 # Verify: inbox/done contains processed envelope, outbox empty
 ls inbox/done/
@@ -117,4 +116,4 @@ Phyrex (https://phyrex.net/)
 - `file-inbox.sh` — POSIX fixture for inbox testing
 - `file-outbox.sh` — POSIX fixture for outbox testing
 
-v0.1 ships the ingress half and the shell fixture; the dispatcher/reply half is documented, not implemented. The bridge depends on the Grok Bot desktop app being open and signed in on macOS.
+v0.1 ships the ingress half and the shell fixture; the dispatch/reply half is documented in docs/, not implemented. The bridge depends on the Grok Bot desktop app being open and signed in on macOS.
