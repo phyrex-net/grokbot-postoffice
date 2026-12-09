@@ -6,6 +6,7 @@ Runs explicit tests; never uses quoted globs.
 import json
 import os
 import shutil
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -218,9 +219,46 @@ def test_readme_quickstart():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def test_injection_and_depth():
+    """A task is data: quotes must not become envelope fields."""
+    print("Test 7: Task text cannot inject fields; depth is enforced")
+    cleanup()
+    os.makedirs(INBOX_DIR, exist_ok=True)
+    payload = 'x","agent":"ghost","depth":3,"z":"'
+    r = run(
+        f'bash {ADAPTERS}/openclaw/grok-inbox-write test-token-123 inj-001 main {shlex.quote(payload)}',
+        env={"GROK_INBOX_TOKEN": TEST_TOKEN_FILE, "GROK_INBOX_ROOT": BUILD_DIR},
+    )
+    if r.returncode != 0 or "ACCEPTED" not in r.stdout:
+        print(f"  FAIL: writer refused a legal task: {r.stdout} {r.stderr}")
+        return False
+    r = run(f'python3 {ADAPTERS}/openclaw/inbox_poller.py', env={"GROK_INBOX_ROOT": BUILD_DIR})
+    if "QUEUED inj-001" not in r.stdout:
+        print(f"  FAIL: poller did not queue: {r.stdout}")
+        return False
+    with open(os.path.join(BUILD_DIR, "dispatch", "inj-001.json")) as f:
+        d = json.load(f)
+    if d["agent"] != "main" or d["depth"] != 1 or d["task"] != payload:
+        print(f"  FAIL: injected fields won: {d}")
+        return False
+
+    # depth 3 must be rejected by the poller, not silently rewritten to 1
+    deep = {"v": 1, "id": "deep-001", "from": "grok", "agent": "main", "task": "too deep",
+            "kind": "reply", "subject": "t", "depth": 3, "ttl": 60,
+            "created_at": "2026-12-09T00:00:00Z"}
+    with open(os.path.join(INBOX_DIR, "deep-001.json"), "w") as f:
+        json.dump(deep, f)
+    r = run(f'python3 {ADAPTERS}/openclaw/inbox_poller.py', env={"GROK_INBOX_ROOT": BUILD_DIR})
+    if r.returncode != 1 or "REJECT deep-001.json" not in r.stdout:
+        print(f"  FAIL: depth 3 not rejected: exit {r.returncode} {r.stdout}")
+        return False
+    print("  PASS")
+    return True
+
+
 def main():
     cleanup()
-    tests = [test_token_auth, test_poller_validation, test_e2e_writer_to_poller, test_no_users_paths, test_no_secrets, test_readme_quickstart]
+    tests = [test_token_auth, test_poller_validation, test_e2e_writer_to_poller, test_no_users_paths, test_no_secrets, test_readme_quickstart, test_injection_and_depth]
     passed = 0
     failed = 0
     for t in tests:

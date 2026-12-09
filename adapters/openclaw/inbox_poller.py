@@ -23,10 +23,44 @@ LEDGER = os.path.join(ROOT, "ledger.jsonl")
 AGENT_ALLOWLIST = {"main"}
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 MAX_TASK = 500
+MAX_DEPTH = 2
 
 
 def now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def validate(p):
+    """Return (id, agent, task, depth, ttl) or raise ValueError.
+
+    Every field the protocol marks required is checked here; `depth` and
+    `ttl` used to be documented rules the poller ignored and hardcoded.
+    """
+    if not isinstance(p, dict):
+        raise ValueError("not a JSON object")
+    if p.get("v") != 1:
+        raise ValueError("unsupported v")
+    rid = p.get("id")
+    if not isinstance(rid, str) or not ID_RE.match(rid):
+        raise ValueError("invalid id")
+    agent = p.get("agent")
+    if agent not in AGENT_ALLOWLIST:
+        raise ValueError("agent not in allowlist")
+    task = p.get("task")
+    if not isinstance(task, str) or not (0 < len(task) <= MAX_TASK):
+        raise ValueError("invalid task")
+    depth = p.get("depth")
+    if isinstance(depth, bool) or not isinstance(depth, int) or not (0 <= depth <= MAX_DEPTH):
+        raise ValueError("depth must be an integer 0..2")
+    ttl = p.get("ttl")
+    if isinstance(ttl, bool) or not isinstance(ttl, int) or ttl <= 0:
+        raise ValueError("ttl must be a positive integer")
+    if p.get("kind") not in ("request", "reply", "note"):
+        raise ValueError("invalid kind")
+    for field in ("from", "subject", "created_at"):
+        if not isinstance(p.get(field), str) or not p.get(field):
+            raise ValueError(f"missing {field}")
+    return rid, agent, task, depth, ttl
 
 
 def main() -> int:
@@ -49,10 +83,7 @@ def main() -> int:
         try:
             with open(path) as f:
                 p = json.load(f)
-            rid, agent, task = p["id"], p["agent"], p["task"]
-            assert ID_RE.match(rid)
-            assert isinstance(task, str) and 0 < len(task) <= MAX_TASK
-            assert agent in AGENT_ALLOWLIST
+            rid, agent, task, depth, ttl = validate(p)
         except Exception as e:
             os.makedirs(os.path.join(INBOX, "rejected"), exist_ok=True)
             shutil.move(path, os.path.join(INBOX, "rejected", name))
@@ -64,15 +95,21 @@ def main() -> int:
             print(f"SKIP {rid}: duplicate")
             continue
         entry = {
-            "id": rid, "origin": "grok-local", "agent": agent, "depth": 1,
-            "ttl": 86400, "status": "pending", "created_at": now(),
+            "id": rid, "origin": "grok-local", "agent": agent, "depth": depth,
+            "ttl": ttl, "status": "pending", "created_at": now(),
         }
+        # Queue first, ledger second. The old order marked the id as seen
+        # before the work item existed, so a crash in between lost the message
+        # permanently: retry saw a duplicate in the ledger and skipped.
+        dispatch = os.path.join(QUEUE, f"{rid}.json")
+        tmp = dispatch + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump({**entry, "task": task, "attempts": 0}, f, indent=1)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, dispatch)
         with open(LEDGER, "a") as f:
             f.write(json.dumps(entry) + "\n")
         os.chmod(LEDGER, 0o600)
-        with open(os.path.join(QUEUE, f"{rid}.json"), "w") as f:
-            json.dump({**entry, "task": task, "attempts": 0}, f, indent=1)
-        os.chmod(os.path.join(QUEUE, f"{rid}.json"), 0o600)
         shutil.move(path, os.path.join(DONE, name))
         known.add(rid)
         n += 1

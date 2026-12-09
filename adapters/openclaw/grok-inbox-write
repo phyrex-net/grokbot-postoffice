@@ -35,9 +35,9 @@ if ! echo "$ID" | grep -qE '^[A-Za-z0-9_-]{1,64}$'; then
     exit 2
 fi
 
-# Validate agent (allow any non-empty; real allowlist in poller)
-if [ -z "$AGENT" ]; then
-    echo "REFUSED: agent required" >&2
+# Validate agent format (allowlist is enforced by the poller)
+if ! printf '%s' "$AGENT" | grep -qE '^[A-Za-z0-9_-]{1,64}$'; then
+    echo "REFUSED: invalid agent" >&2
     exit 2
 fi
 
@@ -54,15 +54,43 @@ mkdir -p "$INBOX_DIR"
 TIMESTAMP=$(date +%s%N 2>/dev/null || date +%s)
 FILENAME="$INBOX_DIR/${ID}-${TIMESTAMP}.json"
 
-# Timestamped filename (TOCTOU-racy: uses ${ID}-${TIMESTAMP}.json); [ -f ] check for collision
-if [ -f "$FILENAME" ]; then
+# Claim the filename without truncating an existing one (noclobber is the
+# shell's O_EXCL).
+if ! ( set -C; : > "$FILENAME" ) 2>/dev/null; then
     echo "REFUSED: file exists (id collision)" >&2
     exit 2
 fi
 
-cat > "$FILENAME" << EOF
-{"v":1,"id":"$ID","from":"grok","agent":"$AGENT","task":"$TASK","kind":"request","subject":"inbox-write","depth":1,"ttl":86400,"created_at":"$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
-EOF
+# Emit JSON with a real encoder. String interpolation let a task containing
+# `","` inject later fields (Python keeps the last duplicate key), including
+# `id`. The value is data, never syntax.
+if ! python3 - "$ID" "$AGENT" "$TASK" > "$FILENAME" <<'PY'
+import datetime
+import json
+import sys
+
+rid, agent, task = sys.argv[1], sys.argv[2], sys.argv[3]
+doc = {
+    "v": 1,
+    "id": rid,
+    "from": "grok",
+    "agent": agent,
+    "task": task,
+    "kind": "request",
+    "subject": "inbox-write",
+    "depth": 1,
+    "ttl": 86400,
+    "created_at": datetime.datetime.now(datetime.timezone.utc).strftime(
+        "%Y-%m-%dT%H:%M:%SZ"
+    ),
+}
+print(json.dumps(doc, separators=(",", ":")))
+PY
+then
+    rm -f "$FILENAME"
+    echo "REFUSED: envelope write failed" >&2
+    exit 2
+fi
 
 chmod 0600 "$FILENAME"
 echo "ACCEPTED: $FILENAME"
