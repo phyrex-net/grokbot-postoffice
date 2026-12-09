@@ -7,12 +7,14 @@ This file describes the **producer** that sends envelopes from Grok Bot to OpenC
 Grok Bot must run this command to produce an envelope:
 
 ```bash
-bash /path/to/grok-inbox-write <token> <id> <agent> <task>
+bash adapters/openclaw/grok-inbox-write <token> <id> <agent> <task>
 ```
 
 ### Setup
 
-1. Copy `grok-inbox-write` to the same host as OpenClaw
+Requires POSIX shell and Python 3 on the host that runs the writer.
+
+1. Clone the repo on the OpenClaw host and run the writer from the repo root
 2. Generate a token: `openssl rand -hex 32 > token.txt && chmod 0600 token.txt`
 3. Add `grok-inbox-write <token> <id> <agent> <task...>` to Grok Bot's **Allow without asking** list
 4. Set `GROK_INBOX_ROOT` to `$PWD` (same directory as the repo clone)
@@ -22,7 +24,7 @@ bash /path/to/grok-inbox-write <token> <id> <agent> <task>
 ```bash
 export GROK_INBOX_ROOT="$PWD"
 mkdir -p "$GROK_INBOX_ROOT/inbox"
-bash grok-inbox-write "$(cat token.txt)" grok-test-001 main "Hello from Grok Bot"
+bash adapters/openclaw/grok-inbox-write "$(cat token.txt)" grok-test-001 main "Hello from Grok Bot"
 ```
 
 This writes an envelope to `$GROK_INBOX_ROOT/inbox/grok-test-001-<timestamp>.json`.

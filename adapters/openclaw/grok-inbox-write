@@ -3,6 +3,11 @@
 
 set -e
 
+if ! command -v python3 >/dev/null 2>&1; then
+    echo "REFUSED: python3 not found (required to encode the envelope)" >&2
+    exit 2
+fi
+
 TOKEN_FILE="${GROK_INBOX_TOKEN:-$HOME/.grok-inbox-token}"
 if [ ! -f "$TOKEN_FILE" ]; then
     echo "REFUSED: token file not found: $TOKEN_FILE" >&2

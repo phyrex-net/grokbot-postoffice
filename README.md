@@ -13,7 +13,7 @@ This pack requires POSIX shell and Python 3. macOS with the Grok Bot desktop app
 This pack provides:
 
 - **Envelope protocol** — JSON with version, id, from, agent, task, kind, subject, depth, ttl, created_at.
-- **Two adapters** — OpenClaw (writer, poller).
+- **One adapter** — OpenClaw (writer and poller are its two files).
 - **Token authentication** — writer requires a shared token. Wrong or missing token → `REFUSED`, exit 2.
 - **Validation** — envelopes are validated by the poller; the token authenticates the writer, not the human.
 
@@ -32,7 +32,7 @@ This pack provides:
 
 ### Grok → OpenClaw (file ingress, same host)
 
-1. **Setup:** Set `GROK_INBOX_ROOT`, copy `grok-inbox-write` to your host, add it to **Allow without asking**.
+1. **Setup:** Set `GROK_INBOX_ROOT`, add the producer command to **Allow without asking**.
 2. **Produce an envelope:**
    ```bash
    export GROK_INBOX_ROOT="$PWD"
