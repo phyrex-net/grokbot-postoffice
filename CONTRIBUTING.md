@@ -26,7 +26,7 @@ The script tests:
 
 - [ ] All tests pass (`bash tests/test.sh`)
 - [ ] No `/Users/` paths in code or comments
-- [ ] No fleet bot ids, Salem, Yo-Mama, or tokens
+- [ ] No fleet bot ids, client names, or tokens
 - [ ] License header present in new files
 - [ ] README updated if behavior changed
 

@@ -21,7 +21,7 @@ Old tokens are immediately refused.
 
 ## Local file permissions
 
-- Writer token: **should be** `0600`; the writer does not enforce file permissions.
+- Writer token: `0600` — you create it; the writer compares it but does not change its mode.
 - Inbox files, ledger, dispatch queue: `0600` (writer and poller enforce)
 
 ## Known limits

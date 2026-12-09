@@ -36,6 +36,7 @@ This pack provides:
 2. **Produce an envelope:**
    ```bash
    export GROK_INBOX_ROOT="$PWD"
+   export GROK_INBOX_TOKEN="$PWD/token.txt"
    mkdir -p inbox
    bash adapters/openclaw/grok-inbox-write "$(cat token.txt)" grok-test-$(date +%s) main "Hello from Grok Bot"
    ```

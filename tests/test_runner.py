@@ -5,6 +5,7 @@ Runs explicit tests; never uses quoted globs.
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -18,13 +19,12 @@ TOKEN_FILE = os.path.join(BUILD_DIR, "token.txt")
 
 
 def cleanup():
-    for d in [INBOX_DIR, OUTBOX_DIR]:
+    # Remove the whole trees: the poller creates done/ and rejected/
+    # subdirectories, and leftover files there made Test 3 pass on a fresh
+    # tree and fail on every rerun.
+    for d in [INBOX_DIR, OUTBOX_DIR, os.path.join(BUILD_DIR, "dispatch")]:
         if os.path.exists(d):
-            for f in os.listdir(d):
-                try:
-                    os.remove(os.path.join(d, f))
-                except:
-                    pass
+            shutil.rmtree(d, ignore_errors=True)
     if os.path.exists(LEDGER_FILE):
         try:
             os.remove(LEDGER_FILE)

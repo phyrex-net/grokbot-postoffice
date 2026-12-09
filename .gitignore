@@ -3,3 +3,4 @@ token.txt
 inbox/
 outbox/
 dispatch/
+ledger.jsonl
