@@ -1,6 +1,6 @@
 # Security
 
-This pack provides a validated, token-authenticated post office between Grok Bot and any agent harness.
+This pack provides a validated, token-authenticated post office between Grok Bot and a harness with a file-ingress adapter (shell + OpenClaw adapters ship in v0.1).
 
 ## Threat model
 

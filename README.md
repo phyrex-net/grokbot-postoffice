@@ -1,6 +1,6 @@
 # Grok Bot ↔ OpenClaw Post Office
 
-A validated, token-authenticated post office between Grok Bot and any agent harness.
+A validated, token-authenticated post office between Grok Bot and a harness with a file-ingress adapter (shell + OpenClaw adapters ship in v0.1).
 
 ## First screen — requirements
 

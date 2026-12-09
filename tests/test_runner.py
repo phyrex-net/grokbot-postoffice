@@ -78,6 +78,9 @@ def test_poller_validation():
     # Run poller
     r = run(f'python3 {ADAPTERS}/openclaw/inbox_poller.py', env={"GROK_INBOX_ROOT": BUILD_DIR})
     # Poller exits 1 on any rejections, 0 if all valid
+    if r.returncode != 1:
+        print(f"  FAIL: poller exit {r.returncode}, expected 1 for rejections")
+        return False
     if "REJECT" not in r.stdout:
         print(f"  FAIL: bad envelope not rejected")
         return False
