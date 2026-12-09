@@ -1,0 +1,42 @@
+# Grok-side producer
+
+This file describes the **producer** that sends envelopes from Grok Bot to OpenClaw. It is **not an adapter**; it is a manual or scripted command that Grok Bot runs locally.
+
+## Envelope producer
+
+Grok Bot must run this command to produce an envelope:
+
+```bash
+bash /path/to/grok-inbox-write <token> <id> <agent> <task>
+```
+
+### Setup
+
+1. Copy `grok-inbox-write` to the Grok host
+2. Generate a token: `openssl rand -hex 32 > token.txt && chmod 0600 token.txt`
+3. Add `grok-inbox-write <token> <id> <agent> <task...>` to Grok Bot's **Allow without asking** list
+4. Ensure `GROK_INBOX_ROOT` points to a writable directory
+
+### Example
+
+```bash
+export GROK_INBOX_ROOT="$HOME/grok-inbox"
+mkdir -p "$GROK_INBOX_ROOT/inbox"
+bash grok-inbox-write "$(cat token.txt)" grok-test-001 main "Hello from Grok Bot"
+```
+
+This writes an envelope to `$GROK_INBOX_ROOT/inbox/grok-test-001-<timestamp>.json`.
+
+## Limitations
+
+- **No automatic Grok→OpenClaw producer in v0.1** — Grok Bot cannot run shell scripts automatically. This command must be triggered manually or via a Grok routine that executes a local command.
+- **Token must be accessible** — the token file must be readable by the process running `grok-inbox-write`.
+
+## Next steps
+
+A real Grok→OpenClaw producer would:
+- Listen to Grok Bot conversations
+- Parse `REQ <id> <agent> <task>` messages
+- Call `grok-inbox-write` with the parsed values
+
+This is v0.2 material.

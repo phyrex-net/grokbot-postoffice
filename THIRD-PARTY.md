@@ -15,4 +15,4 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ---
 
-**Note:** This pack does not vendor the grokbot-bridge binary. Users install it via npm (`npm install -g @thesetrose/grokbot-bridge@0.3.0`). The notice obligation attaches to redistribution of the dependency itself.
+**Note:** This pack does not vendor the grokbot-bridge binary. Users install it from the git repo at commit `b905584e`; npm mapping is unverified. The notice obligation attaches to redistribution of the dependency itself.

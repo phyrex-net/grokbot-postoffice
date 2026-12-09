@@ -42,7 +42,7 @@ def run(cmd, env=None):
 def test_token_auth():
     print("Test 1: Token auth")
     # Wrong token should refuse
-    r = run(f'bash {ADAPTERS}/openclaw/grok-inbox-write wrongtoken test-001 main "hello"', env={"GROK_INBOX_TOKEN": TOKEN_FILE})
+    r = run(f'bash {ADAPTERS}/openclaw/grok-inbox-write wrongtoken test-001 main "hello"', env={"GROK_INBOX_TOKEN": TOKEN_FILE, "GROK_INBOX_ROOT": BUILD_DIR})
     if r.returncode != 2 or "REFUSED" not in r.stderr:
         print(f"  FAIL: wrong token accepted")
         return False
@@ -51,7 +51,7 @@ def test_token_auth():
         with open(TOKEN_FILE, "w") as f:
             f.write("test-token-123\n")
     # Right token should succeed
-    r = run(f'bash {ADAPTERS}/openclaw/grok-inbox-write test-token-123 test-002 main "hello"', env={"GROK_INBOX_TOKEN": TOKEN_FILE})
+    r = run(f'bash {ADAPTERS}/openclaw/grok-inbox-write test-token-123 test-002 main "hello"', env={"GROK_INBOX_TOKEN": TOKEN_FILE, "GROK_INBOX_ROOT": BUILD_DIR})
     if r.returncode != 0 or "ACCEPTED" not in r.stdout:
         print(f"  FAIL: right token rejected")
         print(f"  stdout: {r.stdout}")
@@ -93,28 +93,29 @@ def test_poller_validation():
     return False
 
 
-def test_shell_fixture():
-    print("Test 3: Shell fixture produces valid envelope")
+def test_e2e_writer_to_poller():
+    print("Test 3: End-to-end writer → poller (writer output consumed by poller)")
     # Create inbox directory
     os.makedirs(INBOX_DIR, exist_ok=True)
-    # Run shell fixture
-    r = run(f'bash {ADAPTERS}/shell/file-inbox.sh', env={"GROK_INBOX_ROOT": BUILD_DIR})
-    if r.returncode != 0:
-        print(f"  FAIL: fixture exit {r.returncode}")
+    # Run writer
+    r = run(f'bash {ADAPTERS}/openclaw/grok-inbox-write test-token-123 e2e-test-001 main "Hello from e2e writer"', env={"GROK_INBOX_TOKEN": TOKEN_FILE, "GROK_INBOX_ROOT": BUILD_DIR})
+    if r.returncode != 0 or "ACCEPTED" not in r.stdout:
+        print(f"  FAIL: writer failed")
+        print(f"  stdout: {r.stdout}")
+        print(f"  stderr: {r.stderr}")
         return False
-    # Check envelope was written
-    env_files = [f for f in os.listdir(INBOX_DIR) if f.endswith('.json')]
-    if len(env_files) != 1:
-        print(f"  FAIL: expected 1 envelope, found {len(env_files)}")
+    # Run poller
+    r = run(f'python3 {ADAPTERS}/openclaw/inbox_poller.py', env={"GROK_INBOX_ROOT": BUILD_DIR})
+    if "QUEUED" not in r.stdout:
+        print(f"  FAIL: poller did not queue envelope")
+        print(f"  stdout: {r.stdout}")
         return False
-    # Verify schema
-    with open(os.path.join(INBOX_DIR, env_files[0])) as f:
-        env = json.load(f)
-    if "agent" not in env or "task" not in env:
-        print(f"  FAIL: envelope missing agent or task field")
-        return False
-    print("  PASS")
-    return True
+    # Verify file moved to done
+    if os.path.exists(os.path.join(INBOX_DIR, "done", "e2e-test-001-*.json")) or any("e2e-test-001" in f for f in os.listdir(os.path.join(INBOX_DIR, "done"))):
+        print("  PASS")
+        return True
+    print("  FAIL: envelope not moved to done")
+    return False
 
 
 def test_no_users_paths():
@@ -151,7 +152,7 @@ def test_no_secrets():
 
 def main():
     cleanup()
-    tests = [test_token_auth, test_poller_validation, test_shell_fixture, test_no_users_paths, test_no_secrets]
+    tests = [test_token_auth, test_poller_validation, test_e2e_writer_to_poller, test_no_users_paths, test_no_secrets]
     passed = 0
     failed = 0
     for t in tests:

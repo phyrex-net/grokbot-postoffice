@@ -48,13 +48,13 @@ if [ ${#TASK} -lt 1 ] || [ ${#TASK} -gt 500 ]; then
 fi
 
 # Write envelope to inbox
-INBOX_DIR="${GROK_INBOX_DIR:-$HOME/grok-inbox}"
+INBOX_DIR="${GROK_INBOX_ROOT:-$HOME/grok-inbox}/inbox"
 mkdir -p "$INBOX_DIR"
 
 TIMESTAMP=$(date +%s%N 2>/dev/null || date +%s)
 FILENAME="$INBOX_DIR/${ID}-${TIMESTAMP}.json"
 
-# O_EXCL|O_NOFOLLOW simulation (best effort)
+# Timestamped filename (TOCTOU-racy: uses ${ID}-${TIMESTAMP}.json); [ -f ] check for collision
 if [ -f "$FILENAME" ]; then
     echo "REFUSED: file exists (id collision)" >&2
     exit 2

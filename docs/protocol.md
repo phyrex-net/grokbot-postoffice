@@ -45,7 +45,7 @@
 
 Two code paths validate envelopes:
 
-1. **Grok writer** (`grok-inbox-write`): id match, agent in allowlist, task 1–500 chars; writes to `${GROK_INBOX_ROOT}/inbox/${ID}-${TIMESTAMP}.json` with `chmod 0600`.
+1. **Grok writer** (`grok-inbox-write`): id match, task 1–500 chars; writes to `${GROK_INBOX_ROOT}/inbox/${ID}-${TIMESTAMP}.json` with `chmod 0600`. The allowlist check is performed by the poller, not the writer.
 2. **OpenClaw poller** (`inbox_poller.py`): re-parses every file, re-checks id/agent/task, rejects duplicates, moves bad files to `inbox/rejected/`.
 
 There is no other validator.

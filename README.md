@@ -8,22 +8,21 @@ This pack requires **macOS** with the **Grok Bot desktop app signed in**. The br
 
 ## One promise
 
-Two harnesses, one validated relay, no shared writable brain.
+Two harnesses, one validated relay (Grok→OpenClaw in v0.1), no shared writable brain.
 
 This pack provides:
 
 - **Envelope protocol** — JSON with version, id, from, agent, task, kind, subject, depth, ttl, created_at.
-- **Two adapters** — OpenClaw (writer, poller) and POSIX shell (file-inbox fixture).
+- **Two adapters** — OpenClaw (writer, poller).
 - **Token authentication** — writer requires a shared token. Wrong or missing token → `REFUSED`, exit 2.
 - **Validation** — envelopes are validated by the poller; the token authenticates the writer, not the human.
 
 ## Installation
 
 1. Clone this repo: `git clone https://github.com/phyrex-net/grokbot-postoffice`
-2. Install the bridge: `git clone https://github.com/TheSethRose/grokbot-bridge && cd grokbot-bridge && git checkout b905584e && npm install . && npm link`
-3. Generate a shared token: `openssl rand -hex 32 > token.txt && chmod 0600 token.txt`
-4. Copy `adapters/openclaw/*` to your OpenClaw workspace bin folder.
-5. Add `grok-inbox-write <token> <id> <agent> <task...>` to your Grok Bot **Allow without asking** list.
+2. Generate a shared token: `openssl rand -hex 32 > token.txt && chmod 0600 token.txt`
+3. Copy `adapters/openclaw/*` to your OpenClaw workspace bin folder.
+4. Add `grok-inbox-write <token> <id> <agent> <task...>` to your Grok Bot **Allow without asking** list.
 
 ## Quick start — both directions
 
@@ -34,61 +33,43 @@ This pack provides:
 
 ### Grok → OpenClaw (file ingress)
 
-```bash
-# Setup
-export GROK_INBOX_ROOT="$PWD"
-mkdir -p inbox outbox
+1. **Setup:** Copy `grok-inbox-write` to your Grok host, add it to **Allow without asking**, set `GROK_INBOX_ROOT`.
+2. **Produce an envelope** (run from Grok host):
+   ```bash
+   export GROK_INBOX_ROOT="$HOME/grok-inbox"
+   mkdir -p "$GROK_INBOX_ROOT/inbox"
+   bash grok-inbox-write "$(cat token.txt)" grok-test-$(date +%s) main "Hello from Grok Bot"
+   ```
+3. **Poll on OpenClaw host:**
+   ```bash
+   export GROK_INBOX_ROOT="$PWD"
+   mkdir -p inbox outbox
+   python3 adapters/openclaw/inbox_poller.py
+   ```
+4. **Verify:** `ls inbox/done/` shows processed envelopes.
 
-# Step 1: Write an envelope to the inbox (Grok side uses shell-fixture schema)
-bash adapters/shell/file-inbox.sh
-
-# Step 2: Poller reads inbox, validates, queues
-python3 adapters/openclaw/inbox_poller.py
-
-# Note: dispatch/reply are documented in docs/, not implemented in v0.1
-
-# Verify: inbox/done contains processed envelope, outbox empty
-ls inbox/done/
-ls outbox/ || echo "outbox empty (expected)"
-```
-
-## OpenClaw → Grok (token-authenticated writer)
-
-**Note:** This writes to the same inbox the poller reads. The Grok→OpenClaw direction is not implemented in v0.1; the writer is for testing and demo purposes only.
-
-```bash
-# Create token file (one-time setup)
-echo "test-token-$(date +%s)" > token.txt
-chmod 0600 token.txt
-
-# Export required variables
-export GROK_INBOX_TOKEN="$PWD/token.txt"
-export GROK_INBOX_ROOT="$PWD"
-
-# Send one message (writes to inbox the poller reads)
-bash adapters/openclaw/grok-inbox-write "$(cat token.txt)" test-$(date +%s) main "Hello from OpenClaw"
-
-# Verify: inbox contains the envelope
-ls inbox/ | head -1
-```
+### Notes
+- The Grok→OpenClaw direction is implemented in v0.1 via the local producer command above.
+- The dispatcher/reply half (OpenClaw→Grok) is documented in docs/, not implemented.
+- The bridge (`grokbot-bridge`) is a v0.2 egress dependency and is not required for v0.1.
 
 ## Adapter responsibilities
 
 | adapter | direction | file | status |
 |---|---|---|---|
 | openclaw | Grok→OpenClaw | `inbox_poller.py` | **complete** (reads inbox/*.json) |
-| openclaw | OpenClaw→Grok | `grok-inbox-write` | **complete** (token-authenticated) |
-| shell | Grok→OpenClaw | `file-inbox.sh` | **fixture** |
-| shell | OpenClaw→Grok | `file-outbox.sh` | **fixture** |
+| openclaw | Grok→OpenClaw | `grok-inbox-write` | **complete** (writes inbox/*.json for poller to read) |
+| shell | Grok→OpenClaw | `file-inbox.sh` | fixture (removed in v0.1; see docs/grok-side.md) |
+| shell | OpenClaw→Grok | `file-outbox.sh` | fixture (removed in v0.1) |
 
 ## Adapters
 
 | adapter | file | description |
 |---|---|---|
-| openclaw | `adapters/openclaw/grok-inbox-write` | Token-authenticated writer (POSIX shell) |
+| openclaw | `adapters/openclaw/grok-inbox-write` | Token-authenticated writer (writes inbox/*.json for poller) |
 | openclaw | `adapters/openclaw/inbox_poller.py` | Validates inbox, writes dispatch queue |
-| shell | `adapters/shell/file-inbox.sh` | POSIX fixture for inbox testing |
-| shell | `adapters/shell/file-outbox.sh` | POSIX fixture for outbox testing |
+| shell | `adapters/shell/file-inbox.sh` | POSIX fixture (removed in v0.1; see docs/grok-side.md) |
+| shell | `adapters/shell/file-outbox.sh` | POSIX fixture (removed in v0.1) |
 
 ## Security
 
@@ -111,9 +92,9 @@ Phyrex (https://phyrex.net/)
 
 **v0.1 — validated envelope protocol, file-ingress adapters.**
 
-- `grok-inbox-write` — token-authenticated writer, writes inbox/*.json
+- `grok-inbox-write` — token-authenticated writer, writes inbox/*.json for poller to read
 - `inbox_poller.py` — validates inbox/*.json, queues to dispatch/
 - `file-inbox.sh` — POSIX fixture for inbox testing
 - `file-outbox.sh` — POSIX fixture for outbox testing
 
-v0.1 ships the ingress half and the shell fixture; the dispatch/reply half is documented in docs/, not implemented. The bridge depends on the Grok Bot desktop app being open and signed in on macOS.
+v0.1 ships Grok→OpenClaw (writer + poller); the dispatch/reply half is documented in docs/, not implemented. The bridge is a v0.2 egress dependency.
