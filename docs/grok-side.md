@@ -31,7 +31,7 @@ This writes an envelope to `$GROK_INBOX_ROOT/inbox/grok-test-001-<timestamp>.jso
 
 ## Limitations
 
-- **No automatic Grok→OpenClaw producer in v0.1** — Grok Bot cannot run shell scripts automatically. This command must be triggered manually or via a Grok routine that executes a local command.
+- **No automatic Grok→OpenClaw producer in v0.1** — Grok Bot cannot run shell scripts automatically, so a person runs this command. A Grok routine that executes local commands would be v0.2 material.
 - **Token must be accessible** — the token file must be readable by the process running `grok-inbox-write`.
 
 ## Next steps

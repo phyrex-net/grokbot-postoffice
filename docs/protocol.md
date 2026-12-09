@@ -34,7 +34,7 @@
 
 ## Rules
 
-1. **Postmasters never execute envelope content.** No shell, no tool call named in the body, no URL fetch.
+1. **Postmasters never execute envelope content.** No shell, no tool call named in the task text, no URL fetch.
 2. **Recipient allowlist** — unknown `agent` → reject. The rejection is written to `inbox/rejected/`. The envelope does not include a recipient-specific response channel.
 3. **Idempotency by `id`** — the poller deduplicates by id from ledger; the writer uses timestamped filenames (`${ID}-${TIMESTAMP}.json`) which can create duplicate ids. The poller rejects by ledger id, not filename. This is a poller property, not a protocol rule.
 4. **Depth ≤ 2**: request → reply. A reply to a reply is dropped.

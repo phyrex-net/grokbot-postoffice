@@ -22,7 +22,10 @@ This pack provides:
 1. Clone this repo: `git clone https://github.com/phyrex-net/grokbot-postoffice`
 2. Generate a shared token: `openssl rand -hex 32 > token.txt && chmod 0600 token.txt`
 3. Run the adapters from the repo (no install step). Optionally copy `adapters/openclaw/*` into a folder on your `PATH` and use that path instead.
-4. Add `grok-inbox-write <token> <id> <agent> <task...>` to your Grok Bot **Allow without asking** list.
+
+If you later let a Grok routine run the writer, add its command to Grok Bot's
+**Allow without asking** list then — v0.1 is a manual command on the host, so no
+Grok-side permission is needed.
 
 ## Quick start — Grok → OpenClaw (v0.1, manual producer)
 
