@@ -1,44 +1,26 @@
-# End-to-end fixture — both adapters
+#!/bin/sh
+# End-to-end example for v0.1: Grok → OpenClaw, single host.
+#
+# Run from the repo root after creating token.txt (see README, Installation).
+# This is the same path the test suite executes from the README.
+set -e
 
-## Prerequisites
+: "${GROK_INBOX_ROOT:=$PWD}"
+export GROK_INBOX_ROOT
+export GROK_INBOX_TOKEN="${GROK_INBOX_TOKEN:-$GROK_INBOX_ROOT/token.txt}"
 
-- macOS
-- Grok Bot desktop app signed in
-- Local debug port enabled on `127.0.0.1:9333`
-- `grokbot-bridge` installed (`npm install -g @thesetrose/grokbot-bridge@0.3.0`)
-- Token file created: `openssl rand -hex 32 > token.txt && chmod 0600 token.txt`
+if [ ! -f "$GROK_INBOX_TOKEN" ]; then
+    echo "missing token file: $GROK_INBOX_TOKEN" >&2
+    exit 2
+fi
 
-## Run
+mkdir -p "$GROK_INBOX_ROOT/inbox"
 
-```bash
-# Setup
-export GROK_INBOX_TOKEN="$PWD/token.txt"
-export GROK_INBOX_DIR="$PWD/inbox"
-export GROK_OUTBOX_DIR="$PWD/outbox"
-export GROK_DISPATCH_DIR="$PWD/dispatch"
-mkdir -p inbox outbox dispatch
+bash adapters/openclaw/grok-inbox-write \
+    "$(cat "$GROK_INBOX_TOKEN")" \
+    "example-$(date +%s)" \
+    main \
+    "Hello from the end-to-end example"
 
-# Step 1: Grok → OpenClaw (via file inbox)
-echo "Step 1: Grok → OpenClaw"
-bash adapters/shell/file-inbox.sh
-
-# Step 2: Poll and dispatch
-echo "Step 2: Poll and dispatch"
 python3 adapters/openclaw/inbox_poller.py
-node adapters/openclaw/dispatcher.js
-
-# Step 3: OpenClaw → Grok (via token-authenticated writer)
-echo "Step 3: OpenClaw → Grok"
-bash adapters/openclaw/grok-inbox-write "$(cat token.txt)" reply-$(date +%s) "main" "Hello from end-to-end fixture"
-
-# Step 4: Verify outbox
-echo "Step 4: Verify outbox"
-ls -la outbox/
-```
-
-## Expected output
-
-- `inbox/*.json` created by file-inbox.sh
-- `inbox/done/*.json` after poller
-- `dispatch/*.json` after poller
-- `outbox/*.md` created by reply_return.js
+ls "$GROK_INBOX_ROOT/inbox/done/"
