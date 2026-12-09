@@ -151,9 +151,79 @@ def test_no_secrets():
     return True
 
 
+def test_readme_quickstart():
+    """Execute the README's quick-start block literally in a throwaway copy.
+
+    This is the test whose absence let four rounds of documented-path defects
+    pass a green suite: every other test supplies its own fixture, so none of
+    them ran the commands the README tells a user to run.
+    """
+    print("Test 6: README quick start executes literally")
+    import tempfile
+    import re
+
+    tmp = tempfile.mkdtemp(prefix="po-readme-")
+    try:
+        for name in os.listdir(BUILD_DIR):
+            if name in (".git", "inbox", "outbox", "dispatch", "ledger.jsonl", "token.txt"):
+                continue
+            src = os.path.join(BUILD_DIR, name)
+            dst = os.path.join(tmp, name)
+            if os.path.isdir(src):
+                shutil.copytree(src, dst)
+            else:
+                shutil.copy2(src, dst)
+
+        token_path = os.path.join(tmp, "token.txt")
+        with open(token_path, "w") as f:
+            f.write("test-token-123\n")
+        os.chmod(token_path, 0o600)
+
+        with open(os.path.join(tmp, "README.md")) as f:
+            readme = f.read()
+        section = re.search(
+            r"### Grok → OpenClaw \(file ingress, same host\)(.*?)### Notes", readme, re.S
+        )
+        if not section:
+            print("  FAIL: quick-start section not found in README")
+            return False
+        block = re.search(r"```bash\n(.*?)```", section.group(1), re.S)
+        if not block:
+            print("  FAIL: no bash block in quick-start section")
+            return False
+
+        r = subprocess.run(
+            ["bash", "-e", "-c", block.group(1)],
+            cwd=tmp, capture_output=True, text=True,
+            env={**os.environ, "HOME": tmp},
+        )
+        if r.returncode != 0 or "ACCEPTED" not in r.stdout:
+            print(f"  FAIL: quick-start block exit {r.returncode}")
+            print(f"  stdout: {r.stdout}")
+            print(f"  stderr: {r.stderr}")
+            return False
+
+        r = subprocess.run(
+            ["python3", os.path.join(tmp, "adapters/openclaw/inbox_poller.py")],
+            cwd=tmp, capture_output=True, text=True,
+            env={**os.environ, "GROK_INBOX_ROOT": tmp, "HOME": tmp},
+        )
+        if "QUEUED" not in r.stdout:
+            print(f"  FAIL: poller did not queue: {r.stdout}")
+            return False
+        done = os.path.join(tmp, "inbox", "done")
+        if not os.path.isdir(done) or not os.listdir(done):
+            print("  FAIL: verify step would fail — inbox/done/ is empty")
+            return False
+        print("  PASS")
+        return True
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main():
     cleanup()
-    tests = [test_token_auth, test_poller_validation, test_e2e_writer_to_poller, test_no_users_paths, test_no_secrets]
+    tests = [test_token_auth, test_poller_validation, test_e2e_writer_to_poller, test_no_users_paths, test_no_secrets, test_readme_quickstart]
     passed = 0
     failed = 0
     for t in tests:
