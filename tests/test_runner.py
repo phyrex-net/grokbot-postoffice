@@ -8,6 +8,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 BUILD_DIR = os.path.dirname(ROOT)
@@ -15,7 +16,11 @@ ADAPTERS = os.path.join(BUILD_DIR, "adapters")
 INBOX_DIR = os.path.join(BUILD_DIR, "inbox")
 OUTBOX_DIR = os.path.join(BUILD_DIR, "outbox")
 LEDGER_FILE = os.path.join(BUILD_DIR, "ledger.jsonl")
-TOKEN_FILE = os.path.join(BUILD_DIR, "token.txt")
+# Tests get their own token, never the user's. Pinning tests to the repo's
+# token.txt made `bash tests/test.sh` fail 4/6 after the README's install step
+# filled that file with a real random token.
+TEST_TOKEN_DIR = tempfile.mkdtemp(prefix="po-token-")
+TEST_TOKEN_FILE = os.path.join(TEST_TOKEN_DIR, "token.txt")
 
 
 def cleanup():
@@ -30,6 +35,9 @@ def cleanup():
             os.remove(LEDGER_FILE)
         except:
             pass
+    os.makedirs(TEST_TOKEN_DIR, exist_ok=True)
+    with open(TEST_TOKEN_FILE, "w") as f:
+        f.write("test-token-123\n")
 
 
 def run(cmd, env=None):
@@ -42,16 +50,12 @@ def run(cmd, env=None):
 def test_token_auth():
     print("Test 1: Token auth")
     # Wrong token should refuse
-    r = run(f'bash {ADAPTERS}/openclaw/grok-inbox-write wrongtoken test-001 main "hello"', env={"GROK_INBOX_TOKEN": TOKEN_FILE, "GROK_INBOX_ROOT": BUILD_DIR})
+    r = run(f'bash {ADAPTERS}/openclaw/grok-inbox-write wrongtoken test-001 main "hello"', env={"GROK_INBOX_TOKEN": TEST_TOKEN_FILE, "GROK_INBOX_ROOT": BUILD_DIR})
     if r.returncode != 2 or "REFUSED" not in r.stderr:
         print(f"  FAIL: wrong token accepted")
         return False
-    # Create token file
-    if not os.path.exists(TOKEN_FILE):
-        with open(TOKEN_FILE, "w") as f:
-            f.write("test-token-123\n")
     # Right token should succeed
-    r = run(f'bash {ADAPTERS}/openclaw/grok-inbox-write test-token-123 test-002 main "hello"', env={"GROK_INBOX_TOKEN": TOKEN_FILE, "GROK_INBOX_ROOT": BUILD_DIR})
+    r = run(f'bash {ADAPTERS}/openclaw/grok-inbox-write test-token-123 test-002 main "hello"', env={"GROK_INBOX_TOKEN": TEST_TOKEN_FILE, "GROK_INBOX_ROOT": BUILD_DIR})
     if r.returncode != 0 or "ACCEPTED" not in r.stdout:
         print(f"  FAIL: right token rejected")
         print(f"  stdout: {r.stdout}")
@@ -98,7 +102,7 @@ def test_e2e_writer_to_poller():
     # Create inbox directory
     os.makedirs(INBOX_DIR, exist_ok=True)
     # Run writer
-    r = run(f'bash {ADAPTERS}/openclaw/grok-inbox-write test-token-123 e2e-test-001 main "Hello from e2e writer"', env={"GROK_INBOX_TOKEN": TOKEN_FILE, "GROK_INBOX_ROOT": BUILD_DIR})
+    r = run(f'bash {ADAPTERS}/openclaw/grok-inbox-write test-token-123 e2e-test-001 main "Hello from e2e writer"', env={"GROK_INBOX_TOKEN": TEST_TOKEN_FILE, "GROK_INBOX_ROOT": BUILD_DIR})
     if r.returncode != 0 or "ACCEPTED" not in r.stdout:
         print(f"  FAIL: writer failed")
         print(f"  stdout: {r.stdout}")
