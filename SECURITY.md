@@ -1,6 +1,6 @@
 # Security
 
-This pack provides a validated, token-authenticated post office between Grok Bot and a harness with a file-ingress adapter (the shell and OpenClaw adapters ship in v0.1).
+This pack provides a validated, token-authenticated post office (manual producer in v0.1) between Grok Bot and a harness with a file-ingress adapter.
 
 ## Threat model
 
@@ -28,8 +28,8 @@ Old tokens are immediately refused.
 ## Known limits
 
 - v0.1 is **file ingress, not HTTP**. An HTTP adapter with TLS and stronger auth is v0.2.
-- The bridge depends on the Grok Bot desktop app being open and signed in on macOS. The bridge launches the app with a local CDP port; there is no external API.
-- The `grokbot-bridge` binary is an external dependency pinned to `b905584e`; its license is MIT.
+- The bridge (`grokbot-bridge`) is a v0.2 egress dependency and is not required for v0.1.
+- POSIX shell and Python 3 are the only runtime requirements.
 
 ## Reporting security issues
 

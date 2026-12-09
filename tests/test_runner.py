@@ -110,12 +110,13 @@ def test_e2e_writer_to_poller():
         print(f"  FAIL: poller did not queue envelope")
         print(f"  stdout: {r.stdout}")
         return False
-    # Verify file moved to done
-    if os.path.exists(os.path.join(INBOX_DIR, "done", "e2e-test-001-*.json")) or any("e2e-test-001" in f for f in os.listdir(os.path.join(INBOX_DIR, "done"))):
-        print("  PASS")
-        return True
-    print("  FAIL: envelope not moved to done")
-    return False
+    # Verify file moved to done (exact filename, not glob)
+    done_files = [f for f in os.listdir(os.path.join(INBOX_DIR, "done")) if f.startswith("e2e-test-001")]
+    if len(done_files) != 1:
+        print(f"  FAIL: expected 1 done file for e2e-test-001, found {len(done_files)}")
+        return False
+    print("  PASS")
+    return True
 
 
 def test_no_users_paths():
