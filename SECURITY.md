@@ -22,7 +22,7 @@ Old tokens are immediately refused.
 ## Local file permissions
 
 - Writer token: `0600` — you create it; the writer compares it but does not change its mode.
-- Inbox files, ledger, dispatch queue: `0600` (writer and poller enforce)
+- Envelope files written by the writer, the ledger, and each dispatch file: `0600`. Inbox files from other sources keep their own mode; directories follow the ambient umask.
 
 ## Known limits
 
