@@ -62,8 +62,11 @@ ls outbox/ || echo "outbox empty (expected)"
 echo "test-token-$(date +%s)" > token.txt
 chmod 0600 token.txt
 
-# Send one message (writes to inbox the poller reads)
+# Export required variables
 export GROK_INBOX_TOKEN="$PWD/token.txt"
+export GROK_INBOX_ROOT="$PWD"
+
+# Send one message (writes to inbox the poller reads)
 bash adapters/openclaw/grok-inbox-write "$(cat token.txt)" test-$(date +%s) main "Hello from OpenClaw"
 
 # Verify: inbox contains the envelope

@@ -3,7 +3,7 @@
 
 set -e
 
-INBOX_DIR="${GROK_INBOX_ROOT:-$HOME/grok-inbox}"
+INBOX_DIR="${GROK_INBOX_ROOT:-$HOME/grok-inbox}/inbox"
 mkdir -p "$INBOX_DIR"
 
 ID="test-$(date +%s%N | md5 | head -c 16)"
