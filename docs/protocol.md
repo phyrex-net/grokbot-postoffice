@@ -29,7 +29,7 @@
 | `kind` | string | required | `request`, `reply`, or `note`. |
 | `subject` | string | required | One-line subject. |
 | `depth` | number | required | Reply depth. Max `2`. A reply to a reply is refused. |
-| `ttl` | number | required | Time-to-live in seconds. |
+| `ttl` | number | required | Time-to-live in seconds. Validated and carried in v0.1; expiry is enforced by the dispatcher, not the poller. |
 | `created_at` | string | required | ISO-8601 timestamp. |
 
 ## Rules
@@ -45,7 +45,7 @@
 
 Two code paths validate envelopes:
 
-1. **Grok writer** (`grok-inbox-write`): id match, task 1–500 chars; writes to `${GROK_INBOX_ROOT}/inbox/${ID}-${TIMESTAMP}.json` with `chmod 0600`. The allowlist check is performed by the poller, not the writer.
-2. **OpenClaw poller** (`inbox_poller.py`): re-parses every file, re-checks id/agent/task, rejects duplicates, moves bad files to `inbox/rejected/`.
+1. **Grok writer** (`grok-inbox-write`): id format, agent format, task 1–500 chars; emits the envelope with a JSON encoder (the task is data, never syntax); claims the filename with shell noclobber and writes `${GROK_INBOX_ROOT}/inbox/${ID}-${TIMESTAMP}.json` with `chmod 0600`. The allowlist check is performed by the poller, not the writer.
+2. **OpenClaw poller** (`inbox_poller.py`): re-parses every file and checks `v`, `id`, `agent` (allowlist), `task`, `kind`, `subject`, `from`, `created_at`, `depth` (integer 0–2) and `ttl` (positive integer); rejects duplicates by id; moves bad files to `inbox/rejected/`.
 
 There is no other validator.

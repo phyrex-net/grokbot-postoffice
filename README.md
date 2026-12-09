@@ -35,7 +35,7 @@ Grok-side permission is needed.
 
 ### Grok → OpenClaw (file ingress, same host)
 
-1. **Setup:** Set `GROK_INBOX_ROOT`, add the producer command to **Allow without asking**.
+1. **Setup:** Set `GROK_INBOX_ROOT` and run the writer from the repo root.
 2. **Produce an envelope:**
    ```bash
    export GROK_INBOX_ROOT="$PWD"
