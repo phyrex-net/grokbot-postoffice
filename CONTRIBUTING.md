@@ -2,9 +2,8 @@
 
 ## Code style
 
-- POSIX shell: `shfmt -w` on all `.sh` scripts.
+- POSIX shell: `shfmt -w` on all shell scripts, including `adapters/openclaw/grok-inbox-write`.
 - Python 3.12+: `ruff format` on all `.py` files.
-- JavaScript: `prettier --write` on all `.js` files.
 
 ## Testing
 
@@ -16,11 +15,12 @@ bash tests/test.sh
 
 The script tests:
 
-- Dry-run mode (no writes)
 - Write with wrong token (refused)
 - Write with correct token (success)
 - Poller validation (good/bad envelopes)
-- Dispatcher and reply-return fixtures
+- End-to-end writer → poller
+- No `/Users/` paths and no tokens in the repo
+- The README quick start, executed literally in a throwaway copy
 
 ## Pull request checklist
 

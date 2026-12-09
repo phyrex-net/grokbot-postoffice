@@ -152,11 +152,12 @@ def test_no_secrets():
 
 
 def test_readme_quickstart():
-    """Execute the README's quick-start block literally in a throwaway copy.
+    """Execute the README's quick-start blocks literally in a throwaway copy.
 
     This is the test whose absence let four rounds of documented-path defects
     pass a green suite: every other test supplies its own fixture, so none of
-    them ran the commands the README tells a user to run.
+    them ran the commands the README tells a user to run. Both blocks are run
+    in one shell with no injected environment, exactly as a reader would.
     """
     print("Test 6: README quick start executes literally")
     import tempfile
@@ -187,30 +188,22 @@ def test_readme_quickstart():
         if not section:
             print("  FAIL: quick-start section not found in README")
             return False
-        block = re.search(r"```bash\n(.*?)```", section.group(1), re.S)
-        if not block:
+        blocks = re.findall(r"```bash\n(.*?)```", section.group(1), re.S)
+        if not blocks:
             print("  FAIL: no bash block in quick-start section")
             return False
 
         r = subprocess.run(
-            ["bash", "-e", "-c", block.group(1)],
+            ["bash", "-e", "-c", "\n".join(blocks)],
             cwd=tmp, capture_output=True, text=True,
             env={**os.environ, "HOME": tmp},
         )
-        if r.returncode != 0 or "ACCEPTED" not in r.stdout:
+        if r.returncode != 0 or "ACCEPTED" not in r.stdout or "QUEUED" not in r.stdout:
             print(f"  FAIL: quick-start block exit {r.returncode}")
             print(f"  stdout: {r.stdout}")
             print(f"  stderr: {r.stderr}")
             return False
 
-        r = subprocess.run(
-            ["python3", os.path.join(tmp, "adapters/openclaw/inbox_poller.py")],
-            cwd=tmp, capture_output=True, text=True,
-            env={**os.environ, "GROK_INBOX_ROOT": tmp, "HOME": tmp},
-        )
-        if "QUEUED" not in r.stdout:
-            print(f"  FAIL: poller did not queue: {r.stdout}")
-            return False
         done = os.path.join(tmp, "inbox", "done")
         if not os.path.isdir(done) or not os.listdir(done):
             print("  FAIL: verify step would fail — inbox/done/ is empty")

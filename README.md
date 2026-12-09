@@ -8,7 +8,7 @@ This pack requires POSIX shell and Python 3. macOS with the Grok Bot desktop app
 
 ## One promise
 
-**v0.1 — Grok→OpenClaw with manual producer.** Two harnesses, one validated relay, no shared writable brain.
+**v0.1 — Grok→OpenClaw with manual producer.** One validated relay, no shared writable brain.
 
 This pack provides:
 
@@ -21,7 +21,7 @@ This pack provides:
 
 1. Clone this repo: `git clone https://github.com/phyrex-net/grokbot-postoffice`
 2. Generate a shared token: `openssl rand -hex 32 > token.txt && chmod 0600 token.txt`
-3. Copy `adapters/openclaw/*` to your OpenClaw workspace bin folder.
+3. Run the adapters from the repo (no install step). Optionally copy `adapters/openclaw/*` into a folder on your `PATH` and use that path instead.
 4. Add `grok-inbox-write <token> <id> <agent> <task...>` to your Grok Bot **Allow without asking** list.
 
 ## Quick start — Grok → OpenClaw (v0.1, manual producer)
@@ -42,6 +42,7 @@ This pack provides:
    ```
 3. **Poll the inbox:**
    ```bash
+   export GROK_INBOX_ROOT="$PWD"
    python3 adapters/openclaw/inbox_poller.py
    ```
 4. **Verify:** `ls inbox/done/` shows processed envelopes.
