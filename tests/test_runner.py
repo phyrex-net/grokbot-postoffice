@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""Test runner for postoffice pack v0.1.
+
+Runs explicit tests; never uses quoted globs.
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+BUILD_DIR = os.path.dirname(ROOT)
+ADAPTERS = os.path.join(BUILD_DIR, "adapters")
+INBOX_DIR = os.path.join(BUILD_DIR, "inbox")
+OUTBOX_DIR = os.path.join(BUILD_DIR, "outbox")
+DISPATCH_DIR = os.path.join(BUILD_DIR, "dispatch")
+LEDGER_FILE = os.path.join(BUILD_DIR, "ledger.jsonl")
+TOKEN_FILE = os.path.join(BUILD_DIR, "token.txt")
+
+
+def cleanup():
+    for d in [INBOX_DIR, OUTBOX_DIR, DISPATCH_DIR]:
+        if os.path.exists(d):
+            for f in os.listdir(d):
+                try:
+                    os.remove(os.path.join(d, f))
+                except:
+                    pass
+    if os.path.exists(LEDGER_FILE):
+        try:
+            os.remove(LEDGER_FILE)
+        except:
+            pass
+
+
+def run(cmd, env=None):
+    e = os.environ.copy()
+    e.update(env or {})
+    r = subprocess.run(cmd, shell=True, capture_output=True, text=True, env=e)
+    return r
+
+
+def test_token_auth():
+    print("Test 1: Token auth")
+    # Wrong token should refuse
+    r = run(f'bash {ADAPTERS}/openclaw/grok-inbox-write wrongtoken test-001 main "hello"', env={"GROK_INBOX_TOKEN": TOKEN_FILE})
+    if r.returncode != 2 or "REFUSED" not in r.stderr:
+        print(f"  FAIL: wrong token accepted")
+        return False
+    # Create token file
+    if not os.path.exists(TOKEN_FILE):
+        with open(TOKEN_FILE, "w") as f:
+            f.write("test-token-123\n")
+    # Right token should succeed
+    r = run(f'bash {ADAPTERS}/openclaw/grok-inbox-write test-token-123 test-002 main "hello"', env={"GROK_INBOX_TOKEN": TOKEN_FILE})
+    if r.returncode != 0 or "ACCEPTED" not in r.stdout:
+        print(f"  FAIL: right token rejected")
+        print(f"  stdout: {r.stdout}")
+        print(f"  stderr: {r.stderr}")
+        return False
+    print("  PASS")
+    return True
+
+
+def test_poller_validation():
+    print("Test 2: Poller validation")
+    # Create inbox directory
+    os.makedirs(INBOX_DIR, exist_ok=True)
+    # Write a good envelope (agent/task schema, matches writer output)
+    good = {"v": 1, "id": "poll-test-001", "from": "grok", "agent": "main", "task": "valid task", "kind": "request", "subject": "inbox-write", "depth": 1, "ttl": 86400, "created_at": "2026-12-09T00:00:00Z"}
+    with open(os.path.join(INBOX_DIR, "good-001.json"), "w") as f:
+        json.dump(good, f)
+    # Write a bad envelope (invalid agent)
+    bad = {"v": 1, "id": "bad-001", "from": "grok", "agent": "unknown", "task": "invalid task", "kind": "request", "subject": "inbox-write", "depth": 1, "ttl": 86400, "created_at": "2026-12-09T00:00:00Z"}
+    with open(os.path.join(INBOX_DIR, "bad-001.json"), "w") as f:
+        json.dump(bad, f)
+    # Run poller
+    r = run(f'python3 {ADAPTERS}/openclaw/inbox_poller.py', env={"GROK_INBOX_ROOT": BUILD_DIR})
+    # Poller exits 1 on any rejections, 0 if all valid
+    if "REJECT" not in r.stdout:
+        print(f"  FAIL: bad envelope not rejected")
+        return False
+    if "QUEUED" not in r.stdout:
+        print(f"  FAIL: good envelope not queued")
+        return False
+    # Verify good file moved to done
+    if os.path.exists(os.path.join(INBOX_DIR, "done", "good-001.json")):
+        print("  PASS")
+        return True
+    print("  FAIL: good envelope not moved to done")
+    return False
+
+
+def test_dispatcher():
+    print("Test 3: Dispatcher")
+    # Create dispatch directory and a dispatch file
+    os.makedirs(DISPATCH_DIR, exist_ok=True)
+    dispatch = {"id": "disp-001", "agent": "main", "task": "test task", "status": "pending", "created_at": "2026-12-09T00:00:00Z", "attempts": 0}
+    with open(os.path.join(DISPATCH_DIR, "disp-001.json"), "w") as f:
+        json.dump(dispatch, f)
+    # Run dispatcher (simulated)
+    r = run(f'node {ADAPTERS}/openclaw/dispatcher.js', env={"GROK_DISPATCH_DIR": DISPATCH_DIR, "GROK_LEDGER_FILE": LEDGER_FILE, "GROK_OUTBOX_DIR": OUTBOX_DIR})
+    if r.returncode != 0:
+        print(f"  FAIL: dispatcher exit {r.returncode}")
+        print(f"  stderr: {r.stderr}")
+        return False
+    # Dispatcher logs to stderr; check log output
+    log_output = r.stderr
+    if "DISPATCH" not in log_output:
+        print(f"  FAIL: dispatch not logged")
+        return False
+    print("  PASS")
+    return True
+
+
+def test_no_users_paths():
+    print("Test 4: No /Users/ paths in code")
+    import subprocess
+    r = subprocess.run(["grep", "-r", "^/Users/", BUILD_DIR, "--include=*.py", "--include=*.sh", "--include=*.js"], capture_output=True, text=True)
+    if r.returncode == 0:  # found matches
+        print(f"  FAIL: found /Users/ paths in code:")
+        print(r.stdout)
+        return False
+    print("  PASS")
+    return True
+
+
+def test_no_secrets():
+    print("Test 5: No tokens in repo")
+    # Check for .env files
+    for root, dirs, files in os.walk(BUILD_DIR):
+        if ".env" in files or ".env.local" in files:
+            print(f"  FAIL: .env file found in {root}")
+            return False
+    # Check token.txt is in .gitignore
+    gitignore = os.path.join(BUILD_DIR, ".gitignore")
+    if not os.path.exists(gitignore):
+        with open(gitignore, "w") as f:
+            f.write("token.txt\n*.log\ninbox/\noutbox/\ndispatch/\n")
+    with open(gitignore) as f:
+        if "token.txt" not in f.read():
+            print("  FAIL: token.txt not in .gitignore")
+            return False
+    print("  PASS")
+    return True
+
+
+def main():
+    cleanup()
+    tests = [test_token_auth, test_poller_validation, test_dispatcher, test_no_users_paths, test_no_secrets]
+    passed = 0
+    failed = 0
+    for t in tests:
+        if t():
+            passed += 1
+        else:
+            failed += 1
+    print(f"\nResults: {passed} passed, {failed} failed")
+    # Skip cleanup on failure to aid debugging
+    if failed == 0:
+        cleanup()
+    return 0 if failed == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

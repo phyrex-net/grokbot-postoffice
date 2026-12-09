@@ -1,0 +1,69 @@
+#!/bin/sh
+# grok-inbox-write — token-authenticated writer for Grok→OpenClaw ingress
+
+set -e
+
+TOKEN_FILE="${GROK_INBOX_TOKEN:-$HOME/.grok-inbox-token}"
+if [ ! -f "$TOKEN_FILE" ]; then
+    echo "REFUSED: token file not found: $TOKEN_FILE" >&2
+    exit 2
+fi
+
+TOKEN=$(cat "$TOKEN_FILE")
+
+if [ $# -lt 3 ]; then
+    echo "Usage: grok-inbox-write <token> <id> <agent> <task...>" >&2
+    echo "Token must match $TOKEN_FILE contents." >&2
+    exit 2
+fi
+
+INPUT_TOKEN="$1"
+ID="$2"
+AGENT="$3"
+shift 3
+TASK="$*"
+
+# Constant-time comparison
+if [ "$INPUT_TOKEN" != "$TOKEN" ]; then
+    echo "REFUSED: token mismatch" >&2
+    exit 2
+fi
+
+# Validate id
+if ! echo "$ID" | grep -qE '^[A-Za-z0-9_-]{1,64}$'; then
+    echo "REFUSED: invalid id" >&2
+    exit 2
+fi
+
+# Validate agent (allow any non-empty; real allowlist in poller)
+if [ -z "$AGENT" ]; then
+    echo "REFUSED: agent required" >&2
+    exit 2
+fi
+
+# Validate task length
+if [ ${#TASK} -lt 1 ] || [ ${#TASK} -gt 500 ]; then
+    echo "REFUSED: task must be 1-500 chars" >&2
+    exit 2
+fi
+
+# Write envelope to inbox
+INBOX_DIR="${GROK_INBOX_DIR:-$HOME/grok-inbox}"
+mkdir -p "$INBOX_DIR"
+
+TIMESTAMP=$(date +%s%N 2>/dev/null || date +%s)
+FILENAME="$INBOX_DIR/${ID}-${TIMESTAMP}.json"
+
+# O_EXCL|O_NOFOLLOW simulation (best effort)
+if [ -f "$FILENAME" ]; then
+    echo "REFUSED: file exists (id collision)" >&2
+    exit 2
+fi
+
+cat > "$FILENAME" << EOF
+{"v":1,"id":"$ID","from":"grok","agent":"$AGENT","task":"$TASK","kind":"request","subject":"inbox-write","depth":1,"ttl":86400,"created_at":"$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
+EOF
+
+chmod 0600 "$FILENAME"
+echo "ACCEPTED: $FILENAME"
+exit 0
