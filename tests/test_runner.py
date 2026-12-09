@@ -7,20 +7,18 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 BUILD_DIR = os.path.dirname(ROOT)
 ADAPTERS = os.path.join(BUILD_DIR, "adapters")
 INBOX_DIR = os.path.join(BUILD_DIR, "inbox")
 OUTBOX_DIR = os.path.join(BUILD_DIR, "outbox")
-DISPATCH_DIR = os.path.join(BUILD_DIR, "dispatch")
 LEDGER_FILE = os.path.join(BUILD_DIR, "ledger.jsonl")
 TOKEN_FILE = os.path.join(BUILD_DIR, "token.txt")
 
 
 def cleanup():
-    for d in [INBOX_DIR, OUTBOX_DIR, DISPATCH_DIR]:
+    for d in [INBOX_DIR, OUTBOX_DIR]:
         if os.path.exists(d):
             for f in os.listdir(d):
                 try:
@@ -95,23 +93,25 @@ def test_poller_validation():
     return False
 
 
-def test_dispatcher():
-    print("Test 3: Dispatcher")
-    # Create dispatch directory and a dispatch file
-    os.makedirs(DISPATCH_DIR, exist_ok=True)
-    dispatch = {"id": "disp-001", "agent": "main", "task": "test task", "status": "pending", "created_at": "2026-12-09T00:00:00Z", "attempts": 0}
-    with open(os.path.join(DISPATCH_DIR, "disp-001.json"), "w") as f:
-        json.dump(dispatch, f)
-    # Run dispatcher (simulated)
-    r = run(f'node {ADAPTERS}/openclaw/dispatcher.js', env={"GROK_DISPATCH_DIR": DISPATCH_DIR, "GROK_LEDGER_FILE": LEDGER_FILE, "GROK_OUTBOX_DIR": OUTBOX_DIR})
+def test_shell_fixture():
+    print("Test 3: Shell fixture produces valid envelope")
+    # Create inbox directory
+    os.makedirs(INBOX_DIR, exist_ok=True)
+    # Run shell fixture
+    r = run(f'bash {ADAPTERS}/shell/file-inbox.sh', env={"GROK_INBOX_ROOT": BUILD_DIR})
     if r.returncode != 0:
-        print(f"  FAIL: dispatcher exit {r.returncode}")
-        print(f"  stderr: {r.stderr}")
+        print(f"  FAIL: fixture exit {r.returncode}")
         return False
-    # Dispatcher logs to stderr; check log output
-    log_output = r.stderr
-    if "DISPATCH" not in log_output:
-        print(f"  FAIL: dispatch not logged")
+    # Check envelope was written
+    env_files = [f for f in os.listdir(INBOX_DIR) if f.endswith('.json')]
+    if len(env_files) != 1:
+        print(f"  FAIL: expected 1 envelope, found {len(env_files)}")
+        return False
+    # Verify schema
+    with open(os.path.join(INBOX_DIR, env_files[0])) as f:
+        env = json.load(f)
+    if "agent" not in env or "task" not in env:
+        print(f"  FAIL: envelope missing agent or task field")
         return False
     print("  PASS")
     return True
@@ -140,7 +140,7 @@ def test_no_secrets():
     gitignore = os.path.join(BUILD_DIR, ".gitignore")
     if not os.path.exists(gitignore):
         with open(gitignore, "w") as f:
-            f.write("token.txt\n*.log\ninbox/\noutbox/\ndispatch/\n")
+            f.write("token.txt\n*.log\ninbox/\noutbox/\n")
     with open(gitignore) as f:
         if "token.txt" not in f.read():
             print("  FAIL: token.txt not in .gitignore")
@@ -151,7 +151,7 @@ def test_no_secrets():
 
 def main():
     cleanup()
-    tests = [test_token_auth, test_poller_validation, test_dispatcher, test_no_users_paths, test_no_secrets]
+    tests = [test_token_auth, test_poller_validation, test_shell_fixture, test_no_users_paths, test_no_secrets]
     passed = 0
     failed = 0
     for t in tests:

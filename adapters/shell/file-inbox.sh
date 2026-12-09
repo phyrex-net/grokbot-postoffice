@@ -1,6 +1,9 @@
 #!/bin/sh
 # file-inbox.sh — POSIX shell fixture for inbox testing (no OpenClaw)
 
+# Token comparison uses simple string equality; not constant-time.
+# File uses timestamped naming (`${ID}-${TIMESTAMP}.json`) to avoid collisions; this is TOCTOU-racy.
+
 set -e
 
 INBOX_DIR="${GROK_INBOX_ROOT:-$HOME/grok-inbox}/inbox"

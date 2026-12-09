@@ -36,7 +36,7 @@
 
 1. **Postmasters never execute envelope content.** No shell, no tool call named in the body, no URL fetch.
 2. **Recipient allowlist** — unknown `agent` → reject. The rejection is written to `inbox/rejected/`. The envelope does not include a recipient-specific response channel.
-3. **Idempotency by `id`** — the poller deduplicates by id; the writer accepts the same id under a new timestamp. This is a poller property, not a protocol rule.
+3. **Idempotency by `id`** — the poller deduplicates by id from ledger; the writer uses timestamped filenames (`${ID}-${TIMESTAMP}.json`) which can create duplicate ids. The poller rejects by ledger id, not filename. This is a poller property, not a protocol rule.
 4. **Depth ≤ 2**: request → reply. A reply to a reply is dropped.
 5. **Receipt** — every handoff gets a receipt (ledger entry) or it is not delivered. Note: dispatch/reply are stubs in v0.1.
 6. **Token authentication** — writer requires a shared token; wrong or missing token → `REFUSED`, exit 2.
@@ -45,7 +45,7 @@
 
 Two code paths validate envelopes:
 
-1. **Grok writer** (`grok-inbox-write`): id match, agent in allowlist, task 1–500 chars; writes to fixed path with `O_EXCL|O_NOFOLLOW`, mode `0600`.
+1. **Grok writer** (`grok-inbox-write`): id match, agent in allowlist, task 1–500 chars; writes to `${GROK_INBOX_ROOT}/inbox/${ID}-${TIMESTAMP}.json` with `chmod 0600`.
 2. **OpenClaw poller** (`inbox_poller.py`): re-parses every file, re-checks id/agent/task, rejects duplicates, moves bad files to `inbox/rejected/`.
 
 There is no other validator.

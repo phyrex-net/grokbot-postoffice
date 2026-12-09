@@ -79,8 +79,6 @@ ls inbox/ | head -1
 |---|---|---|---|
 | openclaw | Grok→OpenClaw | `inbox_poller.py` | **complete** (reads inbox/*.json) |
 | openclaw | OpenClaw→Grok | `grok-inbox-write` | **complete** (token-authenticated) |
-| openclaw | dispatch | `dispatcher.js` | **stub** (logs, deletes queue) |
-| openclaw | reply | `reply_return.js` | **stub** (logs, deletes outbox) |
 | shell | Grok→OpenClaw | `file-inbox.sh` | **fixture** |
 | shell | OpenClaw→Grok | `file-outbox.sh` | **fixture** |
 
@@ -90,8 +88,6 @@ ls inbox/ | head -1
 |---|---|---|
 | openclaw | `adapters/openclaw/grok-inbox-write` | Token-authenticated writer (POSIX shell) |
 | openclaw | `adapters/openclaw/inbox_poller.py` | Validates inbox, writes dispatch queue |
-| openclaw | `adapters/openclaw/dispatcher.js` | Stub (logs, deletes queue) |
-| openclaw | `adapters/openclaw/reply_return.js` | Stub (logs, deletes outbox) |
 | shell | `adapters/shell/file-inbox.sh` | POSIX fixture for inbox testing |
 | shell | `adapters/shell/file-outbox.sh` | POSIX fixture for outbox testing |
 
@@ -118,9 +114,7 @@ Phyrex (https://phyrex.net/)
 
 - `grok-inbox-write` — token-authenticated writer, writes inbox/*.json
 - `inbox_poller.py` — validates inbox/*.json, queues to dispatch/
-- `dispatcher.js` — stub (logs, deletes queue)
-- `reply_return.js` — stub (logs, deletes outbox)
 - `file-inbox.sh` — POSIX fixture for inbox testing
 - `file-outbox.sh` — POSIX fixture for outbox testing
 
-The OpenClaw adapters dispatch/reply are stubs; the file-ingress adapters are complete. The bridge depends on the Grok Bot desktop app being open and signed in on macOS.
+v0.1 ships the ingress half and the shell fixture; the dispatcher/reply half is documented, not implemented. The bridge depends on the Grok Bot desktop app being open and signed in on macOS.

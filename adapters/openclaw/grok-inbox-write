@@ -23,7 +23,7 @@ AGENT="$3"
 shift 3
 TASK="$*"
 
-# Constant-time comparison
+# Token comparison (simple string equality)
 if [ "$INPUT_TOKEN" != "$TOKEN" ]; then
     echo "REFUSED: token mismatch" >&2
     exit 2
