@@ -7,8 +7,8 @@ This pack provides a validated, token-authenticated post office (manual producer
 - **Validated, token-authenticated** — Envelopes are validated by the poller; the token authenticates the writer, not the human. Any process that can read the token can send. Token is passed as argv[1]; it appears in the host process list and is visible to the operator.
 - **Confidentiality via file modes** — Envelopes are plain JSON; the token is not a confidentiality mechanism. File modes `0600` on inbox/outbox/ledger/dispatch provide confidentiality, not the token.
 - **Idempotency via poller** — The poller deduplicates by `id`; the writer will accept the same `id` under a new timestamp. This is a poller property, not a protocol rule.
-- **Timestamps present** — Both writers emit `created_at`; there are no nonces beyond `id`.
-- **Source not verified** — Both writers hardcode the `from` field (`"grok"`, `"shell-fixture"`). The token authenticates knowledge of the shared secret, not identity.
+- **Timestamps present** — The writer emits `created_at`; there are no nonces beyond `id`.
+- **Source not verified** — The writer hardcodes the `from` field (`"grok"`). The token authenticates knowledge of the shared secret, not identity.
 
 ## Token rotation
 
@@ -22,8 +22,7 @@ Old tokens are immediately refused.
 ## Local file permissions
 
 - Writer token: **should be** `0600`; the writer does not enforce file permissions.
-- Inbox/outbox files: `0600` (writer/fixture enforce)
-- Dispatch/ledger files: `0600` (poller enforces)
+- Inbox files, ledger, dispatch queue: `0600` (writer and poller enforce)
 
 ## Known limits
 

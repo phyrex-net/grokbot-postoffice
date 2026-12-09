@@ -37,7 +37,7 @@ This pack provides:
    ```bash
    export GROK_INBOX_ROOT="$PWD"
    mkdir -p inbox
-   bash grok-inbox-write "$(cat token.txt)" grok-test-$(date +%s) main "Hello from Grok Bot"
+   bash adapters/openclaw/grok-inbox-write "$(cat token.txt)" grok-test-$(date +%s) main "Hello from Grok Bot"
    ```
 3. **Poll the inbox:**
    ```bash
